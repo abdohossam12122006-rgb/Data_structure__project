@@ -1,4 +1,3 @@
-// ============================================================================
 //  MEMBER 3  -  standalone test main for ContactManager_GX.
 //
 //  Not part of the submission (the brief wants a single .cpp). It compiles the
