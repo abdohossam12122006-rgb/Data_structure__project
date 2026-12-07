@@ -16,6 +16,23 @@ member1/
   member1_snippet.cpp     <- the code to paste into the merged .cpp
   member1_demo.cpp        <- demo program for screenshots / walkthrough
   tests/test_member1.cpp  <- 210-assertion unit test main (not submitted)
+
+Single-file console contact manager. Each contact is heap-allocated once and is
+owned by the **doubly linked list**; the hash table, BST and trie are non-owning
+indexes over the same nodes.
+
+- Deadline: **7-12-2026**
+- Submission: `ID1_ID2_ID3_ID4.zip` = one `.cpp` + report
+- Compile flags: `g++ -std=c++17 -Wall -Wextra -g` → zero errors, zero warnings
+
+## Repository layout
+
+```
+ContactManager_GX.cpp     <- THE submission file (merged, ready for the team)
+member1/
+  member1_snippet.cpp     <- the code to paste into the merged .cpp
+  member1_demo.cpp        <- demo program for screenshots / walkthrough
+  tests/test_member1.cpp  <- 210-assertion unit test main (not submitted)
   report_section.md       <- Member 1's part of the report
   INTEGRATION.md          <- merge order, contract notes, demo Q&A
 member2/
@@ -24,6 +41,8 @@ member2/
 member3/
   tests/test_member3.cpp  <- unit tests for the manager, file I/O and undo (not submitted)
   report_section.md       <- Member 3's part of the report
+member4/
+  report_section.md       <- Member 4's part of the report
 Makefile                  <- make app | test3 | san3 | test2 | san2 | test | san | demo
 ```
 
@@ -52,28 +71,27 @@ Everything is merged into `ContactManager_GX.cpp`, split into 8 marked sections:
 | 3 | `RecentlyViewed_GX` (bonus) | Member 1 | done |
 | 4 | `HashTable_GX` | Member 2 | ✅ done |
 | 5 | `BST_GX` | Member 2 | ✅ done |
-| 6 | `Trie_GX` (bonus) | Member 4 | stub + TODOs |
+| 6 | `Trie_GX` (bonus) | Member 4 | ✅ done |
 | 7 | `ContactManager_GX` | Member 3 | done |
-| 8 | `main()` + menu | Member 4 | placeholder + TODOs |
+| 8 | `main()` + menu | Member 4 | ✅ done |
 
-Remaining stubs: `GX_STUB_M4_TRIE`, `GX_STUB_M4_MENU`.
-Each unfinished section has a `#define GX_STUB_... 1` line. **Delete that line
-when your section is done** — while any is defined the program prints an
-"INTEGRATION BUILD" banner at startup, so nobody can submit a half-finished file
-by accident. `grep -n "GX_STUB_" ContactManager_GX.cpp` shows what is left.
-The stubs compile and run today (zero warnings), so the team can build and test
-in parallel.
+Remaining stubs: none. All eight sections are done and no `#define GX_STUB_... 1`
+line is left in `ContactManager_GX.cpp`, so the program no longer prints the
+"INTEGRATION BUILD" banner at startup. The convention is kept for the record:
+an unfinished section carries a `#define GX_STUB_... 1` line, and **delete that
+line when your section is done** — while any is defined the program prints the
+banner, so nobody can submit a half-finished file by accident.
 
 ## Team status (task tracking)
 
 | Owner | Deliverable | Status |
 |---|---|---|
 | **Member 1** | `Contact_GX`, `DoublyLinkedList_GX`, ownership, warnings, report (§2, §3, §4 of the report), integration | ✅ **done** — code, tests, demo, report section, integration guide |
-| Member 1 | Merged single `.cpp` (sections 1–3 done, 4–8 stubbed for the team) | ✅ **done** in `ContactManager_GX.cpp` |
+| Member 1 | Merged single `.cpp` (sections 1–3 finished; sections 4–8 were compiling stubs at hand-off) | ✅ **done** in `ContactManager_GX.cpp` |
 | **Member 2** | `HashTable_GX`, `BST_GX` + unit tests + report section | ✅ **done** — `member2/tests/test_member2.cpp`, `member2/report_section.md` (101 checks green, ASan clean) |
 | **Member 3** | `ContactManager_GX`, save/load, undo + unit tests + report section | ✅ **done** — `member3/tests/test_member3.cpp`, `member3/report_section.md` |
-| Member 4 | `Trie_GX`, menu in `main()` | ⏳ not started in this repo |
-| Member 1 | `ID1_ID2_ID3_ID4.zip` packaging | ⏳ after sections 6–8 are finished |
+| **Member 4** | `Trie_GX`, menu in `main()` + report section | ✅ **done** — sections 6 and 8 of `ContactManager_GX.cpp`, `member4/report_section.md` |
+| Member 1 | `ID1_ID2_ID3_ID4.zip` packaging | ⏳ next — sections 6–8 are finished, so packaging is all that is left |
 
 ## Contract everyone codes against (do not change silently)
 
