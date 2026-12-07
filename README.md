@@ -16,23 +16,6 @@ member1/
   member1_snippet.cpp     <- the code to paste into the merged .cpp
   member1_demo.cpp        <- demo program for screenshots / walkthrough
   tests/test_member1.cpp  <- 210-assertion unit test main (not submitted)
-
-Single-file console contact manager. Each contact is heap-allocated once and is
-owned by the **doubly linked list**; the hash table, BST and trie are non-owning
-indexes over the same nodes.
-
-- Deadline: **7-12-2026**
-- Submission: `ID1_ID2_ID3_ID4.zip` = one `.cpp` + report
-- Compile flags: `g++ -std=c++17 -Wall -Wextra -g` → zero errors, zero warnings
-
-## Repository layout
-
-```
-ContactManager_GX.cpp     <- THE submission file (merged, ready for the team)
-member1/
-  member1_snippet.cpp     <- the code to paste into the merged .cpp
-  member1_demo.cpp        <- demo program for screenshots / walkthrough
-  tests/test_member1.cpp  <- 210-assertion unit test main (not submitted)
   report_section.md       <- Member 1's part of the report
   INTEGRATION.md          <- merge order, contract notes, demo Q&A
 member2/
