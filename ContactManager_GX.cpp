@@ -1167,20 +1167,18 @@ bool ContactManager_GX::loadFromFile(const std::string& fileName) {
 
 // -------------------------------------------------------------------- undo --
 bool ContactManager_GX::undo() {
-    // A record can go stale: Update is not undoable, so the phone it names may
-    // no longer exist (ADD) or may be taken again (DELETE). A stale record is
-    // discarded and the next one is tried; putting it back would block the
-    // whole stack forever.
     while (!undo_.empty()) {
         const UndoAction_GX action = undo_.top();
         undo_.pop();
 
-        // suppressUndo_ stops deleteContact / addContact from pushing the
-        // reverse action, which would make Undo toggle forever.
         suppressUndo_ = true;
         bool ok = false;
         if (action.kind == UndoAction_GX::Add) {
-            ok = deleteContact(action.phone);
+            // Delete only if the contact on that phone is still the one this
+            // record describes (an Update may have reused the phone).
+            const Contact_GX* c = findByPhone(action.phone);
+            ok = c != nullptr && c->name == action.name &&
+                 c->email == action.email && deleteContact(action.phone);
         } else {
             ok = addContact(action.name, action.phone, action.email, true);
         }
