@@ -17,7 +17,7 @@
 //    4. HashTable_GX ........................ Member 2   DONE
 //    5. BST_GX .............................. Member 2   DONE
 //    6. Trie_GX (bonus) ..................... Member 4   << STUB >>
-//    7. ContactManager_GX ................... Member 3   << STUB >>
+//    7. ContactManager_GX ................... Member 3   DONE
 //    8. main() + menu ....................... Member 4   << PLACEHOLDER >>
 //
 //  (RecentlyViewed_GX sits right after the list because ContactManager_GX owns
@@ -782,10 +782,15 @@ private:
 //  Complexity (document in the report):
 //      addContact        : O(n)            (dominated by the sorted list insert)
 //      deleteContact     : O(log n + L)    average (BST + trie), list/hash O(1)
-//      updateContact     : O(log n + L)    average
+//      updateContact     : O(n)            (the node is re-inserted into the sorted
+//                                           list, O(n); BST + trie parts are
+//                                           O(log n + L), hash is O(1))
+//      searchByPhone     : O(1)            average
+//      searchByName      : O(log n + k)    average, k = contacts with that name
 //      saveToFile        : O(n)
-//      loadFromFile      : O(n * cost of add)
-//      undo push/pop     : O(1)
+//      loadFromFile      : O(n) lines, each an add -> O(n^2) worst case
+//      undo push/pop     : O(1)            (the undone add/delete then costs its
+//                                           normal complexity)
 //
 //  Contract (do not change the signatures silently):
 //      bool addContact(name, phone, email, bool silent = false);
@@ -800,121 +805,391 @@ private:
 //      int size() const;  bool empty() const;  void clear();
 // ============================================================================
 
-#define GX_STUB_M3_MANAGER 1  // TODO(Member 3): delete this line when the manager is real
-
 class ContactManager_GX {
 public:
-    ContactManager_GX() {}
-    ~ContactManager_GX() {}  // list_ owns the contacts and frees them
+    ContactManager_GX() : suppressUndo_(false) {}
+    // clear() drops indexes first and lets the list free every contact.
+    // Member destructors then run on already-empty structures.
+    ~ContactManager_GX() { clear(); }
 
     ContactManager_GX(const ContactManager_GX&) = delete;
     ContactManager_GX& operator=(const ContactManager_GX&) = delete;
 
     // ---------------------------------------------------------------- CRUD --
-    // TODO(Member 3): validate (non-empty name and phone, reject '|'),
-    //   reject a duplicate phone, allocate ONCE, then insert into
-    //   list_, hash_, bst_, trie_. Prints "[Success]" unless silent == true.
+    // Validate (non-empty name and phone, no '|'), reject a duplicate phone,
+    // allocate the node ONCE, then insert it into the list, hash, BST and Trie.
+    // Prints "[Success] Contact '<name>' added." unless silent == true.
+    // silent is also how load/undo rebuild a contact without pushing a new
+    // undo record and without spamming the console.
     bool addContact(const std::string& name, const std::string& phone,
-                    const std::string& email, bool silent = false) {
-        (void)name;
-        (void)phone;
-        (void)email;
-        (void)silent;
-        return false;  // TODO(Member 3)
-    }
+                    const std::string& email, bool silent = false);
 
-    // TODO(Member 3): must call recent_.touch(c) on a hit.
-    Contact_GX* searchByPhone(const std::string& phone) {
-        (void)phone;
-        return nullptr;  // TODO(Member 3)
-    }
+    // Exact phone lookup. A hit is recorded in Recently Viewed.
+    Contact_GX* searchByPhone(const std::string& phone);
 
-    // TODO(Member 3): bst_.findByName, then touch every hit.
-    std::vector<Contact_GX*> searchByName(const std::string& name) {
-        (void)name;
-        return {};  // TODO(Member 3)
-    }
+    // Same lookup without touching Recently Viewed. Delete / Update and the
+    // menu (when it only needs the name before a destructive action) use this
+    // so a delete does not count as a "view".
+    Contact_GX* findByPhone(const std::string& phone) const;
 
-    // TODO(Member 3): trie_.startsWith, then touch every hit.
-    std::vector<Contact_GX*> searchByPrefix(const std::string& prefix) {
-        (void)prefix;
-        return {};  // TODO(Member 3)
-    }
+    // Exact name search (case-insensitive). Every hit is touched.
+    std::vector<Contact_GX*> searchByName(const std::string& name);
 
-    // TODO(Member 3): order matters -
-    //   hash_.erase -> bst_.remove -> trie_.remove -> recent_.forget
-    //   -> list_.remove  (list last: it frees the node)
-    bool deleteContact(const std::string& phone) {
-        (void)phone;
-        return false;  // TODO(Member 3)
-    }
+    // Prefix search. Forwards to the Trie (Member 4) and touches every hit.
+    // While the Trie is still a stub this returns an empty vector.
+    std::vector<Contact_GX*> searchByPrefix(const std::string& prefix);
 
-    // TODO(Member 3): unlink from the indexes, list_.unlink, edit the fields,
-    //   check the new phone is free (roll back if it is taken),
-    //   list_.insertSorted, then re-insert into hash_/bst_/trie_.
+    // hash -> BST -> Trie -> Recently Viewed forget -> list remove (frees).
+    bool deleteContact(const std::string& phone);
+
+    // Unlink from the indexes, unlink from the list (node stays alive), edit
+    // the fields, roll back if the new phone is already taken, then re-insert
+    // so the A-Z order and every index match the new fields.
     bool updateContact(const std::string& oldPhone, const std::string& newName,
-                       const std::string& newPhone, const std::string& newEmail) {
-        (void)oldPhone;
-        (void)newName;
-        (void)newPhone;
-        (void)newEmail;
-        return false;  // TODO(Member 3)
-    }
+                       const std::string& newPhone, const std::string& newEmail);
 
     // ------------------------------------------------------------ display --
     // Member 1's part is already done; the menu (Member 4) prints the headers.
-    void displayAll() const { list_.displayAll(); }
-    void displayRecentlyViewed() const { recent_.display(); }
+    void displayAll(std::ostream& out = std::cout) const { list_.displayAll(out); }
+    void displayRecentlyViewed(std::ostream& out = std::cout) const {
+        recent_.display(out);
+    }
     bool recentlyViewedEmpty() const { return recent_.empty(); }
+    int recentlyViewedSize() const { return recent_.size(); }
 
     int size() const { return list_.size(); }
     bool empty() const { return list_.empty(); }
 
     // Deletes every contact through the list (the owner) and empties the
-    // indexes + history. Safe to call twice. Member 3: reuse this in
-    // clear(), in loadFromFile() and in the destructor path.
-    void clear() {
-        recent_.clear();   // history first: drop pointers before the nodes die
-        hash_.clear();
-        bst_.clear();
-        trie_.clear();
-        list_.clear();     // frees every Contact_GX
-    }
+    // indexes, the history and the undo stack. Safe to call twice.
+    void clear();
 
     // ------------------------------------------------------------- file I/O --
-    // Format: one contact per line, name|phone|email, '|' rejected in input.
-    // TODO(Member 3): write through the list so the file is A-Z sorted.
-    bool saveToFile(const std::string& fileName) const {
-        (void)fileName;
-        return false;  // TODO(Member 3)
-    }
+    // Format: one contact per line, name|phone|email. Written in list order,
+    // which is already A-Z.
+    bool saveToFile(const std::string& fileName) const;
 
-    // TODO(Member 3): clear() first, then rebuild everything through
-    //   addContact(..., silent = true); skip malformed lines; a missing file
-    //   on first run must not crash (return false).
-    bool loadFromFile(const std::string& fileName) {
-        (void)fileName;
-        return false;  // TODO(Member 3)
-    }
+    // A missing file returns false and does not throw (first run).
+    // An opened file replaces the current contacts: clear(), then each valid
+    // line is rebuilt through addContact(..., silent = true). Malformed lines
+    // and duplicate phones are skipped.
+    bool loadFromFile(const std::string& fileName);
 
     // ---------------------------------------------------------------- undo --
-    // TODO(Member 3): std::stack of actions (ADD, DELETE) storing a COPY of the
-    //   data - not a pointer, because a deleted node no longer exists.
-    //   Undo ADD -> deleteContact(phone).  Undo DELETE -> addContact(copy).
-    //   Never push the undo itself back on the stack.
-    bool undo() { return false; }  // TODO(Member 3)
-    bool undoEmpty() const { return true; }
-    std::size_t undoDepth() const { return 0; }
+    // std::stack of ADD / DELETE. Each record stores a COPY of the fields,
+    // never a Contact_GX*, because a deleted node no longer exists.
+    // Undo ADD    -> delete that phone.
+    // Undo DELETE -> add the saved copy back.
+    // The undone operation is not pushed again. Update is not an undoable
+    // action (the brief only asks for ADD and DELETE).
+    bool undo();
+    bool undoEmpty() const { return undo_.empty(); }
+    std::size_t undoDepth() const { return undo_.size(); }
 
 private:
-    // The structures already exist and are wired to Member 1's code, so you
-    // only fill in the method bodies above (add any private helpers you need).
-    DoublyLinkedList_GX list_;    // SOLE OWNER of every Contact_GX
-    RecentlyViewed_GX recent_;    // non-owning, last 5
-    HashTable_GX hash_;           // non-owning, phone -> contact
-    BST_GX bst_;                  // non-owning, lower-cased name -> contacts
-    Trie_GX trie_;                // non-owning, name prefix -> contacts
+    // One undo record. Strings only: the contact it describes may already
+    // have been freed by the time the user presses Undo.
+    struct UndoAction_GX {
+        enum Kind { Add, Delete };
+        Kind kind;
+        std::string name;
+        std::string phone;
+        std::string email;
+    };
+
+    // Non-empty name and phone, and '|' in any field is rejected so a saved
+    // line can always be split back into exactly three fields.
+    static bool fieldsOk_GX(const std::string& name, const std::string& phone,
+                            const std::string& email);
+
+    // Copy without leading/trailing blanks (space, tab, CR, LF). Every public
+    // entry point trims its text first, so "  0100 " and "0100" are the same
+    // phone and a name made only of spaces counts as empty.
+    static std::string trim_GX(const std::string& s);
+
+    // updateContact rollback: put the old fields back and re-link the node.
+    // If even that fails the node would be owned by nobody, so it is freed here
+    // (after the history forgets it) instead of leaking.
+    void rollback_GX(Contact_GX* c, const std::string& name,
+                     const std::string& phone, const std::string& email);
+
+    // Push a copy of the fields. No-op while an undo is being applied.
+    void remember_GX(UndoAction_GX::Kind kind, const std::string& name,
+                     const std::string& phone, const std::string& email);
+
+    // Re-insert a node that updateContact already unlinked. Never deletes it:
+    // on failure the node is left unlinked so the caller can roll the fields
+    // back and try again. The list takes ownership only after insertSorted.
+    bool relink_GX(Contact_GX* c);
+
+    bool suppressUndo_;                 // true only inside undo()
+    std::stack<UndoAction_GX> undo_;
+    DoublyLinkedList_GX list_;          // SOLE OWNER of every Contact_GX
+    RecentlyViewed_GX recent_;          // non-owning, last 5
+    HashTable_GX hash_;                 // non-owning, phone -> contact
+    BST_GX bst_;                        // non-owning, lower-cased name -> contacts
+    Trie_GX trie_;                      // non-owning, name prefix -> contacts
 };
+
+// --------------------------------------------------------------- validation --
+bool ContactManager_GX::fieldsOk_GX(const std::string& name,
+                                    const std::string& phone,
+                                    const std::string& email) {
+    if (name.empty() || phone.empty()) return false;
+    if (name.find('|') != std::string::npos) return false;
+    if (phone.find('|') != std::string::npos) return false;
+    if (email.find('|') != std::string::npos) return false;
+    return true;
+}
+
+std::string ContactManager_GX::trim_GX(const std::string& s) {
+    const char* blanks = " \t\r\n";
+    const std::string::size_type first = s.find_first_not_of(blanks);
+    if (first == std::string::npos) return std::string();
+    const std::string::size_type last = s.find_last_not_of(blanks);
+    return s.substr(first, last - first + 1);
+}
+
+void ContactManager_GX::rollback_GX(Contact_GX* c, const std::string& name,
+                                    const std::string& phone,
+                                    const std::string& email) {
+    c->name = name;
+    c->phone = phone;
+    c->email = email;
+    if (!relink_GX(c)) {
+        recent_.forget(c);
+        delete c;  // unlinked everywhere: no owner left, so free it here
+    }
+}
+
+void ContactManager_GX::remember_GX(UndoAction_GX::Kind kind,
+                                    const std::string& name,
+                                    const std::string& phone,
+                                    const std::string& email) {
+    if (suppressUndo_) return;
+    UndoAction_GX action;
+    action.kind = kind;
+    action.name = name;
+    action.phone = phone;
+    action.email = email;
+    undo_.push(action);
+}
+
+bool ContactManager_GX::relink_GX(Contact_GX* c) {
+    if (c == nullptr) return false;
+    if (list_.insertSorted(c) == nullptr) return false;
+    if (!hash_.insert(c)) {
+        list_.unlink(c);  // list took it, but the phone is not free; keep the node
+        return false;
+    }
+    bst_.insert(c);
+    trie_.insert(c);
+    return true;
+}
+
+// ------------------------------------------------------------------ add --
+bool ContactManager_GX::addContact(const std::string& rawName,
+                                   const std::string& rawPhone,
+                                   const std::string& rawEmail,
+                                   bool silent) {
+    const std::string name = trim_GX(rawName);
+    const std::string phone = trim_GX(rawPhone);
+    const std::string email = trim_GX(rawEmail);
+    if (!fieldsOk_GX(name, phone, email)) return false;
+
+    // Reject the duplicate BEFORE allocating, so a failed add never leaves
+    // a node in only some of the structures.
+    if (hash_.find(phone) != nullptr) return false;
+
+    // The manager allocates. The list becomes the owner inside insertSorted.
+    // delete is used here only when the list refuses the node (it is not
+    // linked, so the list must not be the one to free it).
+    Contact_GX* c = new Contact_GX(name, phone, email);
+    if (list_.insertSorted(c) == nullptr) {
+        delete c;
+        return false;
+    }
+    if (!hash_.insert(c)) {
+        list_.remove(c);  // frees the node the list now owns
+        return false;
+    }
+    bst_.insert(c);
+    trie_.insert(c);
+
+    if (!silent) {
+        std::cout << "[Success] Contact '" << name << "' added.\n";
+        remember_GX(UndoAction_GX::Add, name, phone, email);
+    }
+    return true;
+}
+
+Contact_GX* ContactManager_GX::findByPhone(const std::string& phone) const {
+    return hash_.find(trim_GX(phone));
+}
+
+Contact_GX* ContactManager_GX::searchByPhone(const std::string& phone) {
+    Contact_GX* c = hash_.find(trim_GX(phone));
+    if (c != nullptr) recent_.touch(c);  // a successful lookup counts as a view
+    return c;
+}
+
+std::vector<Contact_GX*> ContactManager_GX::searchByName(const std::string& name) {
+    std::vector<Contact_GX*> hits = bst_.findByName(trim_GX(name));
+    for (std::vector<Contact_GX*>::size_type i = 0; i < hits.size(); ++i) {
+        recent_.touch(hits[i]);
+    }
+    return hits;
+}
+
+std::vector<Contact_GX*> ContactManager_GX::searchByPrefix(
+    const std::string& prefix) {
+    // The prefix is trimmed too (a trailing blank would hide every match).
+    std::vector<Contact_GX*> hits = trie_.startsWith(trim_GX(prefix));
+    for (std::vector<Contact_GX*>::size_type i = 0; i < hits.size(); ++i) {
+        recent_.touch(hits[i]);
+    }
+    return hits;
+}
+
+// ------------------------------------------------------------------ delete --
+bool ContactManager_GX::deleteContact(const std::string& rawPhone) {
+    const std::string phone = trim_GX(rawPhone);
+    Contact_GX* c = hash_.find(phone);
+    if (c == nullptr) return false;
+
+    // Copy the fields FIRST. list_.remove deletes the node, and the undo
+    // stack must not keep a pointer to freed memory.
+    const std::string name = c->name;
+    const std::string email = c->email;
+
+    hash_.erase(phone);     // index only
+    bst_.remove(c);         // BST node only, and only if its vector empties
+    trie_.remove(c);        // prune happens inside the Trie
+    recent_.forget(c);      // drop the dangling pointer BEFORE the node dies
+    list_.remove(c);        // the only delete of this contact
+
+    remember_GX(UndoAction_GX::Delete, name, phone, email);
+    return true;
+}
+
+// ------------------------------------------------------------------ update --
+bool ContactManager_GX::updateContact(const std::string& rawOldPhone,
+                                      const std::string& rawNewName,
+                                      const std::string& rawNewPhone,
+                                      const std::string& rawNewEmail) {
+    const std::string oldPhone = trim_GX(rawOldPhone);
+    const std::string newName = trim_GX(rawNewName);
+    const std::string newPhone = trim_GX(rawNewPhone);
+    const std::string newEmail = trim_GX(rawNewEmail);
+    if (!fieldsOk_GX(newName, newPhone, newEmail)) return false;
+
+    Contact_GX* c = hash_.find(oldPhone);
+    if (c == nullptr) return false;
+
+    // Reject a taken phone BEFORE touching anything (the contact's own phone
+    // is fine: that is a name/email-only edit). Nothing needs rolling back.
+    if (newPhone != oldPhone && hash_.find(newPhone) != nullptr) return false;
+
+    // Keep the old fields so a failed re-link can put them back exactly.
+    const std::string oldName = c->name;
+    const std::string oldEmail = c->email;
+
+    // Remove from the indexes BEFORE editing. BST and Trie key off the name,
+    // so they must see the old name while the node is still unchanged.
+    hash_.erase(c->phone);
+    bst_.remove(c);
+    trie_.remove(c);
+    list_.unlink(c);        // node stays allocated; prev/next cleared
+
+    c->name = newName;
+    c->phone = newPhone;
+    c->email = newEmail;
+
+    // Re-insert in the list (re-sorted), hash, BST and Trie.
+    if (!relink_GX(c)) {
+        rollback_GX(c, oldName, oldPhone, oldEmail);
+        return false;
+    }
+    return true;
+}
+
+// ------------------------------------------------------------------- clear --
+void ContactManager_GX::clear() {
+    while (!undo_.empty()) undo_.pop();  // records are strings, nothing to free
+    recent_.clear();   // history first: drop pointers before the nodes die
+    hash_.clear();
+    bst_.clear();
+    trie_.clear();
+    list_.clear();     // frees every Contact_GX
+}
+
+// -------------------------------------------------------------------- save --
+bool ContactManager_GX::saveToFile(const std::string& fileName) const {
+    std::ofstream out(fileName.c_str());
+    if (!out) return false;
+
+    // The list is already A-Z, so the file comes out sorted with no extra work.
+    for (const Contact_GX* c = list_.head(); c != nullptr; c = c->next) {
+        out << c->name << '|' << c->phone << '|' << c->email << '\n';
+    }
+    return static_cast<bool>(out);
+}
+
+// -------------------------------------------------------------------- load --
+bool ContactManager_GX::loadFromFile(const std::string& fileName) {
+    std::ifstream in(fileName.c_str());
+    if (!in) return false;  // missing file on first run: keep memory, do not crash
+
+    clear();  // file opened successfully -> it becomes the new source of truth
+
+    std::string line;
+    while (std::getline(in, line)) {
+        if (!line.empty() && line[line.size() - 1] == '\r') line.erase(line.size() - 1);
+        if (line.empty()) continue;
+
+        // A valid line has exactly two '|' separators: name|phone|email.
+        const std::string::size_type bar1 = line.find('|');
+        if (bar1 == std::string::npos) continue;
+        const std::string::size_type bar2 = line.find('|', bar1 + 1);
+        if (bar2 == std::string::npos) continue;
+        if (line.find('|', bar2 + 1) != std::string::npos) continue;
+
+        const std::string name = line.substr(0, bar1);
+        const std::string phone = line.substr(bar1 + 1, bar2 - bar1 - 1);
+        const std::string email = line.substr(bar2 + 1);
+
+        // silent: no [Success] line, and no undo record per loaded contact.
+        // Invalid or duplicate rows come back false and are skipped.
+        addContact(name, phone, email, true);
+    }
+    return true;
+}
+
+// -------------------------------------------------------------------- undo --
+bool ContactManager_GX::undo() {
+    // A record can go stale: Update is not undoable, so the phone it names may
+    // no longer exist (ADD) or may be taken again (DELETE). A stale record is
+    // discarded and the next one is tried; putting it back would block the
+    // whole stack forever.
+    while (!undo_.empty()) {
+        const UndoAction_GX action = undo_.top();
+        undo_.pop();
+
+        // suppressUndo_ stops deleteContact / addContact from pushing the
+        // reverse action, which would make Undo toggle forever.
+        suppressUndo_ = true;
+        bool ok = false;
+        if (action.kind == UndoAction_GX::Add) {
+            ok = deleteContact(action.phone);
+        } else {
+            ok = addContact(action.name, action.phone, action.email, true);
+        }
+        suppressUndo_ = false;
+
+        if (ok) return true;
+    }
+    return false;
+}
 
 // ============================================================================
 //  SECTION 8 of 8  -  main() and the menu                          (Member 4)
@@ -986,7 +1261,7 @@ int main() {
     defined(GX_STUB_M4_TRIE) || defined(GX_STUB_M3_MANAGER) || \
     defined(GX_STUB_M4_MENU)
     std::cout << "*** INTEGRATION BUILD: unfinished sections are still stubs ***\n";
-    std::cout << "*** TODO owner map: M3 = ContactManager, M4 = Trie/menu ***\n\n";
+    std::cout << "*** TODO owner map: M4 = Trie/menu ***\n\n";
 #endif
 
     ContactManager_GX manager;
