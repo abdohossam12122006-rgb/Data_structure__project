@@ -25,7 +25,7 @@ $(BUILD)/member1_demo_san: member1/member1_demo.cpp member1/member1_snippet.cpp
 	@mkdir -p $(BUILD)
 	$(CXX) $(CXXFLAGS) $(SANFLAGS) $< -o $@
 
-# The merged single submission file (integration build, stubs included).
+# The merged single submission file (all eight sections done, no stubs left).
 $(BUILD)/ContactManager: ContactManager_GX.cpp
 	@mkdir -p $(BUILD)
 	$(CXX) $(CXXFLAGS) $< -o $@
