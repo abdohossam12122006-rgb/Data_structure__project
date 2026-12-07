@@ -16,9 +16,9 @@
 //    3. RecentlyViewed_GX (bonus) ........... Member 1   DONE
 //    4. HashTable_GX ........................ Member 2   DONE
 //    5. BST_GX .............................. Member 2   DONE
-//    6. Trie_GX (bonus) ..................... Member 4   << STUB >>
+//    6. Trie_GX (bonus) ..................... Member 4   DONE
 //    7. ContactManager_GX ................... Member 3   DONE
-//    8. main() + menu ....................... Member 4   << PLACEHOLDER >>
+//    8. main() + menu ....................... Member 4   DONE
 //
 //  (RecentlyViewed_GX sits right after the list because ContactManager_GX owns
 //   it and uses it; the brief's order list does not mention it explicitly.)
@@ -743,35 +743,170 @@ private:
 //      void clear();                    // frees trie nodes only
 // ============================================================================
 
-#define GX_STUB_M4_TRIE 1  // TODO(Member 4): delete this line when the trie is real
-
 class Trie_GX {
 public:
-    Trie_GX() {}
-    ~Trie_GX() {}
+    Trie_GX() : root_(new Node_GX()), size_(0) {}
+    ~Trie_GX() { clear(); delete root_; root_ = nullptr; }
 
     Trie_GX(const Trie_GX&) = delete;
     Trie_GX& operator=(const Trie_GX&) = delete;
 
-    void insert(Contact_GX* c) { (void)c; /* TODO(Member 4) */ }
+    void insert(Contact_GX* c) {
+        if (c == nullptr) return;
+        const std::string key = toLower_GX(c->name);
+        if (key.empty()) return;
 
-    void remove(Contact_GX* c) { (void)c; /* TODO(Member 4): prune empty nodes */ }
+        if (root_ == nullptr) root_ = new Node_GX();
 
-    std::vector<Contact_GX*> startsWith(const std::string& prefix) const {
-        (void)prefix;
-        return {};  // TODO(Member 4)
+        Node_GX* cur = root_;
+        for (std::string::size_type i = 0; i < key.size(); ++i) {
+            const char ch = key[i];
+            std::unordered_map<char, Node_GX*>::iterator it = cur->children.find(ch);
+            if (it == cur->children.end()) {
+                Node_GX* nextNode = new Node_GX();
+                cur->children.insert(std::make_pair(ch, nextNode));
+                cur = nextNode;
+            }
+            else {
+                cur = it->second;
+            }
+        }
+
+        for (std::vector<Contact_GX*>::const_iterator it = cur->contacts.begin();
+            it != cur->contacts.end(); ++it) {
+            if (*it == c) return;
+        }
+        cur->contacts.push_back(c);
+        ++size_;
     }
 
-    int size() const { return 0; }  // TODO(Member 4)
-    void clear() {}
+    void remove(Contact_GX* c) {
+        if (c == nullptr || root_ == nullptr) return;
+        const std::string key = toLower_GX(c->name);
+        if (key.empty()) return;
+
+        bool removed = false;
+        removeRec_GX(root_, key, 0, c, removed);
+        if (removed && size_ > 0) --size_;
+    }
+
+    std::vector<Contact_GX*> startsWith(const std::string& prefix) const {
+        std::vector<Contact_GX*> results;
+        if (root_ == nullptr || prefix.empty()) return results;
+
+        const std::string key = toLower_GX(prefix);
+        const Node_GX* cur = root_;
+        for (std::string::size_type i = 0; i < key.size(); ++i) {
+            std::unordered_map<char, Node_GX*>::const_iterator it =
+                cur->children.find(key[i]);
+            if (it == cur->children.end()) return results;
+            cur = it->second;
+        }
+
+        collectRec_GX(cur, results);
+
+        for (std::vector<Contact_GX*>::size_type i = 1; i < results.size(); ++i) {
+            Contact_GX* keyItem = results[i];
+            std::vector<Contact_GX*>::size_type j = i;
+            while (j > 0 && contactLess_GX(keyItem, results[j - 1])) {
+                results[j] = results[j - 1];
+                --j;
+            }
+            results[j] = keyItem;
+        }
+        return results;
+    }
+
+    int size() const { return size_; }
+
+    void clear() {
+        if (root_ == nullptr) {
+            size_ = 0;
+            return;
+        }
+        for (std::unordered_map<char, Node_GX*>::iterator it = root_->children.begin();
+            it != root_->children.end(); ++it) {
+            destroySubtree_GX(it->second);
+        }
+        root_->children.clear();
+        root_->contacts.clear();
+        size_ = 0;
+    }
 
 private:
-    // struct Node_GX {
-    //     std::unordered_map<char, Node_GX*> children;
-    //     std::vector<Contact_GX*> contacts;   // non-owning, filled at end of name
-    // };
-    // Node_GX* root_ = nullptr;
-    // int size_ = 0;
+    struct Node_GX {
+        std::unordered_map<char, Node_GX*> children;
+        std::vector<Contact_GX*> contacts;
+    };
+
+    Node_GX* root_;
+    int size_;
+
+    static bool isNodeEmpty_GX(const Node_GX* node) {
+        return node != nullptr && node->contacts.empty() && node->children.empty();
+    }
+
+    bool removeRec_GX(Node_GX* node, const std::string& key,
+        std::string::size_type depth, Contact_GX* target,
+        bool& removed) {
+        if (node == nullptr) return false;
+
+        if (depth == key.size()) {
+            for (std::vector<Contact_GX*>::iterator it = node->contacts.begin();
+                it != node->contacts.end(); ++it) {
+                if (*it == target) {
+                    node->contacts.erase(it);
+                    removed = true;
+                    break;
+                }
+            }
+            return false;
+        }
+
+        const char ch = key[depth];
+        std::unordered_map<char, Node_GX*>::iterator it = node->children.find(ch);
+        if (it == node->children.end()) return false;
+
+        Node_GX* child = it->second;
+        removeRec_GX(child, key, depth + 1, target, removed);
+
+        if (isNodeEmpty_GX(child)) {
+            delete child;
+            node->children.erase(it);
+            return true;
+        }
+        return false;
+    }
+
+    static void collectRec_GX(const Node_GX* node, std::vector<Contact_GX*>& out) {
+        if (node == nullptr) return;
+        for (std::vector<Contact_GX*>::const_iterator it = node->contacts.begin();
+            it != node->contacts.end(); ++it) {
+            bool alreadyPresent = false;
+            for (std::vector<Contact_GX*>::const_iterator o = out.begin();
+                o != out.end(); ++o) {
+                if (*o == *it) {
+                    alreadyPresent = true;
+                    break;
+                }
+            }
+            if (!alreadyPresent) out.push_back(*it);
+        }
+        for (std::unordered_map<char, Node_GX*>::const_iterator it =
+            node->children.begin();
+            it != node->children.end(); ++it) {
+            collectRec_GX(it->second, out);
+        }
+    }
+
+    static void destroySubtree_GX(Node_GX* node) {
+        if (node == nullptr) return;
+        for (std::unordered_map<char, Node_GX*>::iterator it = node->children.begin();
+            it != node->children.end(); ++it) {
+            destroySubtree_GX(it->second);
+        }
+        delete node;
+    }
 };
 
 // ============================================================================
@@ -1215,19 +1350,19 @@ bool ContactManager_GX::undo() {
 //      * empty strings and values containing '|' are rejected.
 // ============================================================================
 
-#define GX_STUB_M4_MENU 1  // TODO(Member 4): delete this line when the menu is real
-
-// The menu lives in ONE constants table so changing the order or the wording
-// takes minutes (the brief requires this). Fill in the entries you decide on.
 static const char* const GX_MENU_ITEMS[] = {
-    // TODO(Member 4): replace these entries with the real menu, in the order
-    // the example scenario uses, e.g.:
-    "Add Contact", "Search by Phone", "Search by Name", "Search by Prefix",
-    "Update Contact", "Delete Contact", "Undo", "Recently Viewed",
+    "Add Contact",
+    "Search by Phone",
+    "Search by Name",
+    "Search by Prefix",
+    "Update Contact",
+    "Delete Contact",
+    "Undo",
+    "Recently Viewed",
     "Display All Contacts",
 };
 static const int GX_MENU_COUNT =
-    static_cast<int>(sizeof(GX_MENU_ITEMS) / sizeof(GX_MENU_ITEMS[0]));
+static_cast<int>(sizeof(GX_MENU_ITEMS) / sizeof(GX_MENU_ITEMS[0]));
 
 static void printMenu_GX() {
     std::cout << "\n=== Contact Manager ===\n";
@@ -1250,44 +1385,210 @@ static int readInt_GX() {
     return value;
 }
 
-// The guard lets the unit-test files #include this .cpp without clashing with
-// their own main(): test builds pass -DGX_NO_APP_MAIN. The submission build
-// (plain "g++ ContactManager_GX.cpp") needs no flags and gets main() as usual.
+static std::string readLine_GX(const std::string& prompt) {
+    std::cout << prompt;
+    std::string line;
+    if (!std::getline(std::cin, line)) {
+        if (std::cin.eof()) {
+            std::cin.clear();
+        }
+        return std::string();
+    }
+    return line;
+}
+
+static bool hasPipe_GX(const std::string& s) {
+    return s.find('|') != std::string::npos;
+}
+
+static void printContactMatches_GX(const std::string& label,
+    const std::vector<Contact_GX*>& hits) {
+    if (hits.empty()) {
+        std::cout << "[Not Found] No match for '" << label << "'\n";
+        return;
+    }
+    std::cout << "--- Match for '" << label << "' ---\n";
+    for (std::vector<Contact_GX*>::size_type i = 0; i < hits.size(); ++i) {
+        std::cout << "Found -> Name: ";
+        printContact_GX(hits[i], std::cout);
+        std::cout << '\n';
+    }
+}
+
 #ifndef GX_NO_APP_MAIN
 int main() {
-#if defined(GX_STUB_M2_HASH) || defined(GX_STUB_M2_BST) || \
-    defined(GX_STUB_M4_TRIE) || defined(GX_STUB_M3_MANAGER) || \
-    defined(GX_STUB_M4_MENU)
-    std::cout << "*** INTEGRATION BUILD: unfinished sections are still stubs ***\n";
-    std::cout << "*** TODO owner map: M4 = Trie/menu ***\n\n";
-#endif
-
+    const std::string kDataFile = "contacts.txt";
     ContactManager_GX manager;
 
     // Load at startup (a missing file on the first run must not crash).
-    manager.loadFromFile("contacts.txt");
+    manager.loadFromFile(kDataFile);
 
     std::cout << "=== All Contacts (A-Z) ===\n";
-    if (manager.empty()) std::cout << "[Empty] No contacts yet.\n";
-    else                 manager.displayAll();
+    if (manager.empty()) {
+        std::cout << "[Empty] No contacts yet.\n";
+    }
+    else {
+        manager.displayAll();
+    }
 
-    printMenu_GX();
-    const int choice = readInt_GX();
+    bool running = true;
+    while (running) {
+        printMenu_GX();
+        const int choice = readInt_GX();
 
-    // TODO(Member 4): real menu loop:
-    //   switch (choice) {
-    //     case 1: addContact(...)       case 2: searchByPhone(...)
-    //     case 3: searchByName(...)     case 4: searchByPrefix(...)
-    //     case 5: updateContact(...)    case 6: deleteContact(...)
-    //     case 7: undo()                case 8: displayRecentlyViewed()
-    //     case 9: displayAll()          case 0: save + exit
-    //     default: "[Error] Invalid choice"
-    //   }
-    //   Static-cast the int to char only after validating the range.
-    std::cout << "[Error] Menu is not implemented yet (choice " << choice
-              << "). See TODO inside main() for Member 4.\n";
+        switch (choice) {
+        case 1: {
+            const std::string name = readLine_GX("Enter Name: ");
+            const std::string phone = readLine_GX("Enter Phone: ");
+            const std::string email = readLine_GX("Enter Email: ");
 
-    manager.saveToFile("contacts.txt");
+            if (name.empty() || phone.empty()) {
+                std::cout << "[Error] Name and phone cannot be empty.\n";
+            }
+            else if (hasPipe_GX(name) || hasPipe_GX(phone) ||
+                hasPipe_GX(email)) {
+                std::cout << "[Error] Character '|' is not allowed.\n";
+            }
+            else if (!manager.addContact(name, phone, email, false)) {
+                std::cout << "[Error] Could not add contact (duplicate phone or invalid input).\n";
+            }
+            break;
+        }
+        case 2: {
+            const std::string phone = readLine_GX("Enter Phone: ");
+            if (phone.empty() || hasPipe_GX(phone)) {
+                std::cout << "[Error] Invalid phone number.\n";
+                break;
+            }
+            Contact_GX* found = manager.searchByPhone(phone);
+            if (found == nullptr) {
+                std::cout << "[Not Found] No contact with phone: " << phone
+                    << '\n';
+            }
+            else {
+                std::cout << "Found -> Name: ";
+                printContact_GX(found, std::cout);
+                std::cout << '\n';
+            }
+            break;
+        }
+        case 3: {
+            const std::string name = readLine_GX("Enter Name: ");
+            if (name.empty() || hasPipe_GX(name)) {
+                std::cout << "[Error] Invalid name.\n";
+                break;
+            }
+            printContactMatches_GX(name, manager.searchByName(name));
+            break;
+        }
+        case 4: {
+            const std::string prefix = readLine_GX("Enter Name Prefix: ");
+            if (prefix.empty() || hasPipe_GX(prefix)) {
+                std::cout << "[Error] Invalid prefix.\n";
+                break;
+            }
+            printContactMatches_GX(prefix, manager.searchByPrefix(prefix));
+            break;
+        }
+        case 5: {
+            const std::string oldPhone =
+                readLine_GX("Enter Current Phone to Update: ");
+            if (oldPhone.empty() || hasPipe_GX(oldPhone)) {
+                std::cout << "[Error] Invalid phone number.\n";
+                break;
+            }
+            const Contact_GX* existing = manager.findByPhone(oldPhone);
+            if (existing == nullptr) {
+                std::cout << "[Not Found] No contact with phone: "
+                    << oldPhone << '\n';
+                break;
+            }
+            const std::string newName = readLine_GX("Enter New Name: ");
+            const std::string newPhone = readLine_GX("Enter New Phone: ");
+            const std::string newEmail = readLine_GX("Enter New Email: ");
+
+            if (newName.empty() || newPhone.empty()) {
+                std::cout << "[Error] Name and phone cannot be empty.\n";
+            }
+            else if (hasPipe_GX(newName) || hasPipe_GX(newPhone) ||
+                hasPipe_GX(newEmail)) {
+                std::cout << "[Error] Character '|' is not allowed.\n";
+            }
+            else if (!manager.updateContact(oldPhone, newName, newPhone,
+                newEmail)) {
+                std::cout << "[Error] Could not update contact (phone may already exist).\n";
+            }
+            else {
+                std::cout << "[Success] Contact updated.\n";
+            }
+            break;
+        }
+        case 6: {
+            const std::string phone =
+                readLine_GX("Enter Phone to Delete: ");
+            if (phone.empty() || hasPipe_GX(phone)) {
+                std::cout << "[Error] Invalid phone number.\n";
+                break;
+            }
+            const Contact_GX* target = manager.findByPhone(phone);
+            if (target == nullptr) {
+                std::cout << "[Error] Contact not found.\n";
+                break;
+            }
+            const std::string deletedName = target->name;
+            if (manager.deleteContact(phone)) {
+                std::cout << "[Deleted] Removed contact '" << deletedName
+                    << "'.\n";
+            }
+            else {
+                std::cout << "[Error] Contact not found.\n";
+            }
+            break;
+        }
+        case 7: {
+            if (manager.undo()) {
+                std::cout << "[Success] Last action undone.\n";
+            }
+            else {
+                std::cout << "[Error] Nothing to undo.\n";
+            }
+            break;
+        }
+        case 8: {
+            std::cout << "\n=== Recently Viewed (last 5) ===\n";
+            if (manager.recentlyViewedEmpty()) {
+                std::cout << "[Empty] Nothing viewed yet.\n";
+            }
+            else {
+                manager.displayRecentlyViewed();
+            }
+            break;
+        }
+        case 9: {
+            std::cout << "=== All Contacts (A-Z) ===\n";
+            if (manager.empty()) {
+                std::cout << "[Empty] No contacts yet.\n";
+            }
+            else {
+                manager.displayAll();
+            }
+            break;
+        }
+        case 0: {
+            running = false;
+            break;
+        }
+        default: {
+            std::cout << "[Error] Invalid choice.\n";
+            break;
+        }
+        }
+    }
+
+    if (!manager.saveToFile(kDataFile)) {
+        std::cout << "[Error] Failed to save contacts to '" << kDataFile
+            << "'.\n";
+    }
     return 0;
 }
 #endif  // GX_NO_APP_MAIN
